@@ -67,6 +67,11 @@ pub fn language_name(path: Option<&Path>) -> &'static str {
     lang_for(path).map_or("text", Lang::name)
 }
 
+/// Whether the file is Markdown, so the preview can show it.
+pub fn is_markdown(path: Option<&Path>) -> bool {
+    lang_for(path) == Some(Lang::Markdown)
+}
+
 /// Whether a grammar covers this file.
 pub fn supported(path: Option<&Path>) -> bool {
     lang_for(path).is_some()
