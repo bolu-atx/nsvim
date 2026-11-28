@@ -37,6 +37,7 @@ pub fn Workspace(props: WorkspaceProps) -> impl IntoElement {
         let mut p = if dark() { dark_palette.get() } else { light.get() };
         // Below full opacity, the background lets the desktop and its blur show through.
         p.bg = p.bg.alpha(p.bg.a * alpha.get());
+        super::publish_palette(&p);
         set_tokens(ui::style::tokens(&p));
     });
 

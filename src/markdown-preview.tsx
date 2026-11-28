@@ -15,7 +15,7 @@
 import { effect, Scroll, signal, View, type ViewRef } from "nsh";
 import { TextView } from "nsh/base";
 import { CodeColors, MdPreview, Shell, type MdPreviewBlock, type MdPreviewState } from "nsvim-native";
-import { MermaidDiagram, MermaidHost } from "./mermaid-diagram";
+import { MermaidDiagram } from "./mermaid-diagram";
 
 /** The fenced blocks that become custom nodes. */
 const EXTENSIONS = [{ name: "mermaid", language: "mermaid" }];
@@ -77,7 +77,6 @@ export function MarkdownPreview() {
   };
   return (
     <View testID="markdown-preview" class="flex-1 min-h-0 bg-background">
-      <MermaidHost />
       <CodeColors>
         <Scroll class="flex-1">
           <View class="px-4 py-3">
