@@ -47,6 +47,8 @@ pub struct BufferLineState {
     pub tabs: Vec<TabState>,
     /// The last pane command.
     pub pane: Option<PaneAsk>,
+    /// The id of the file whose Markdown preview shows as a pane (`preview:<id>` in the dock).
+    pub preview: Option<f64>,
     /// The font family of the interface.
     pub font_family: String,
     /// The text size of the interface, in points.
@@ -64,6 +66,7 @@ pub fn state_of(a: &App) -> BufferLineState {
             .enumerate()
             .map(|(i, d)| TabState { id: d.id as f64, name: d.buf.name(), dirty: d.buf.is_dirty(), on: i == a.ed.active })
             .collect(),
+        preview: a.preview_doc().map(|d| d as f64),
         pane: a.pane_ask.map(|(n, c)| PaneAsk { seq: n as f64, cmd: c.id().into() }),
         font_family: if a.cfg.ui.font == "system" { "system-ui".into() } else { a.font_family.into() },
         font_size: a.cfg.ui.size,

@@ -33,7 +33,8 @@ const fn cmd(label: &'static str, id: &'static str, leader: &'static str, vim: &
 
 /// The leader menu's groups: the key that opens one, and its name. A command whose label
 /// starts with the name and `: ` shows without that part in the group.
-pub const GROUPS: &[(char, &str)] = &[('g', "Git"), ('l', "LSP"), ('a', "Agent"), ('t', "Tab"), ('s', "Pane"), ('y', "Edit"), ('u', "UI")];
+pub const GROUPS: &[(char, &str)] =
+    &[('g', "Git"), ('l', "LSP"), ('a', "Agent"), ('t', "Tab"), ('s', "Pane"), ('y', "Edit"), ('u', "UI"), ('m', "Markdown")];
 
 /// `SPC p`: the leader menu's key for the palette itself, which the palette does not list.
 pub const PALETTE_KEY: char = 'p';
@@ -90,6 +91,7 @@ pub const COMMANDS: &[Command] = &[
     cmd("Pane: focus next", "pane-next", "s n", "Ctrl w l", ""),
     cmd("Pane: focus previous", "pane-prev", "s p", "Ctrl w k", ""),
     cmd("Pane: close", "pane-close", "s c", "Ctrl w c", ""),
+    cmd("Markdown: toggle preview", "markdown-preview", "m p", ":MarkdownPreview", ""),
     cmd("Undo", "undo", "y u", "u", "Mod Z"),
     cmd("Redo", "redo", "y r", "Ctrl r", "Mod ⇧ Z"),
     cmd("Cut", "cut", "y x", "d", "Mod X"),
@@ -241,6 +243,7 @@ impl App {
         }
         let action = match id {
             "palette" => Action::Palette,
+            "markdown-preview" => Action::MarkdownPreview,
             "find" => Action::FindFile,
             "grep" => Action::GrepProject,
             "find-in-file" | "replace-in-file" => return self.open_find(id == "replace-in-file"),

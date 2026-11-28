@@ -12,6 +12,7 @@ mod find;
 mod icon;
 mod main_menu;
 mod overlays;
+mod preview;
 mod settings;
 mod setup;
 mod status;
@@ -32,6 +33,7 @@ pub use find::*;
 pub use icon::*;
 pub use main_menu::*;
 pub use overlays::*;
+pub use preview::*;
 pub use settings::*;
 pub use setup::*;
 pub use status::*;
@@ -45,10 +47,12 @@ pub fn register(registry: &mut Registry) {
         .register::<Workspace>()
         .register::<TextArea>()
         .register::<Icon>()
+        .register::<CodeColors>()
         .module::<Shell>()
         .module::<Overlays>()
         .module::<FileTree>()
         .module::<Tabs>()
+        .module::<MdPreview>()
         .module::<MainMenu>()
         .module::<Status>()
         .module::<Cmdline>()

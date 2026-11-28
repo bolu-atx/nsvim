@@ -64,6 +64,7 @@ impl App {
                 }
                 Action::FocusTree => self.focus_tree(),
                 Action::Pane(cmd) => self.ask_pane(cmd),
+                Action::MarkdownPreview => self.toggle_preview(),
                 a @ (Action::OpenFolder(_)
                 | Action::NewFile(_)
                 | Action::NewFolder(_)
