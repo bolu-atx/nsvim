@@ -27,7 +27,8 @@ pub struct TreeFrame {
     /// The size of the interface text, in points. It follows config.toml, not the system
     /// text size.
     pub size: f32,
-    /// Folders and files show an icon (`ui.tree_icons`).
+    /// Folders and files show an icon (`ui.tree_icons`). Always off in a terminal, which draws
+    /// icons as chars: a folder would show its chevron twice.
     pub icons: bool,
 }
 
@@ -100,7 +101,7 @@ fn frame_of(app: &App) -> TreeFrame {
         width: app.tree.width,
         font: if app.cfg.ui.font == "system" { "system-ui".into() } else { app.font_family.into() },
         size: app.cfg.ui.size,
-        icons: app.cfg.ui.tree_icons,
+        icons: app.cfg.ui.tree_icons && !crate::terminal(),
     }
 }
 
