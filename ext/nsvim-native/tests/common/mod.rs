@@ -53,6 +53,16 @@ fn bundle() -> nsh_engine::Bundle {
     .clone()
 }
 
+/// The files that the bundle imports with `?url`, from the repository.
+struct RepoAssets;
+
+impl nsh_engine::Assets for RepoAssets {
+    fn read(&self, uri: &str) -> Result<Vec<u8>, String> {
+        let path = uri.strip_prefix("asset:/").ok_or_else(|| format!("{uri} is not an asset"))?;
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path)).map_err(|e| format!("{uri}: {e}"))
+    }
+}
+
 /// Whether [`engine`] starts the app on macOS, not on Linux. A test binary sets it once, with
 /// [`use_macos`], before it starts the app.
 static MACOS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -88,6 +98,7 @@ pub fn engine(mut pending: nsvim_native::Pending) -> Headless {
     let _one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
     nsvim_native::launch_next(pending);
     let mut config = EngineConfig { viewport: Size::new(Points(1200.0), Points(800.0)), ui_sets: ui_sets(), ..EngineConfig::new(app) };
+    config.assets = Some(std::sync::Arc::new(RepoAssets));
     config.environment.os = if MACOS.load(std::sync::atomic::Ordering::SeqCst) { Os::MacOs } else { Os::Linux };
     // The terminal editor (`nsvim` in a terminal): a terminal of 110 x 24 cells of 8 x 16 points.
     if nsvim_native::terminal() {

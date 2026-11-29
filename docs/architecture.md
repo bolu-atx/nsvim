@@ -95,6 +95,7 @@ asks Rust for changes.
 | `src/buffer-line.tsx` | The top of the window, which has no title bar row: the project folder over the tree, the window controls and the menu button at the start of the tab bar without the tree, and the empty end of the tab bar, which drags the window. |
 | `src/panes.tsx`, `src/dock-layout.ts` | The panes of the open files in NSH's `DockArea`: a tab bar for each pane, tab drags, and splits from a tab dropped on a pane's edge. |
 | `src/markdown-preview.tsx` | The Markdown preview pane (key `preview:<doc>` in the dock): a `TextView` for each top-level block of the file, from `MdPreview`. |
+| `src/mermaid-diagram.tsx`, `src/mermaid-logic.ts` | The Mermaid diagrams of the preview. One hidden web view makes each SVG. It starts with the first diagram that is not in the cache, and stops when the last preview closes. |
 | `src/tree.tsx` | The file tree. |
 | `src/status-line.tsx`, `src/command-line.tsx` | The status line and the command line. |
 | `src/overlays/` | The leader menu, the finder with its pickers, and the in-app context menu. |
@@ -194,6 +195,9 @@ bytes. The file worker writes them to a temporary file and renames it over the o
 A release is the `nsvim` binary and its interface, `nsh/bundle.nshc`, in a folder next to it.
 `nsh build --release` compiles `App.tsx` and `src/` to that bytecode. On macOS the interface is
 in the app bundle, in `NsVim.app/Contents/Resources/nsh/`. See [install.md](install.md).
+
+Mermaid's script is a file of the interface too. TSX imports its URL with `?url`, and reads the
+file only to start the web view. No program contains the script.
 
 In development:
 
