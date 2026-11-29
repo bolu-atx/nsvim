@@ -26,6 +26,22 @@ pub enum IconName {
     Diff,
     /// A dot: unsaved changes. Draw it with a wide line to fill it.
     Dot,
+    /// A folder: a closed folder in the tree.
+    Folder,
+    /// An open folder: an open folder in the tree.
+    FolderOpen,
+    /// A page: a file of no known type.
+    File,
+    /// A page with code marks: a source file.
+    FileCode,
+    /// A page with braces: a JSON file.
+    FileJson,
+    /// A page with lines: a text or Markdown file.
+    FileText,
+    /// A page with a prompt: a shell script.
+    FileTerminal,
+    /// A page with a cog: a config or build file.
+    FileCog,
     /// A git branch.
     GitBranch,
     /// Two arrows between two points: changes to review.
@@ -53,6 +69,14 @@ impl IconName {
             IconName::CircleDot => "◉",
             IconName::Diff => "±",
             IconName::Dot => "●",
+            IconName::Folder => "▸",
+            IconName::FolderOpen => "▾",
+            IconName::File => "-",
+            IconName::FileCode => "-",
+            IconName::FileJson => "-",
+            IconName::FileText => "-",
+            IconName::FileTerminal => "-",
+            IconName::FileCog => "-",
             IconName::GitBranch => "⎇",
             IconName::GitCompareArrows => "⇄",
             IconName::Menu => "≡",
@@ -73,6 +97,14 @@ impl IconName {
             IconName::CircleDot => Lucide::CircleDot,
             IconName::Diff => Lucide::Diff,
             IconName::Dot => Lucide::Dot,
+            IconName::Folder => Lucide::Folder,
+            IconName::FolderOpen => Lucide::FolderOpen,
+            IconName::File => Lucide::File,
+            IconName::FileCode => Lucide::FileCode,
+            IconName::FileJson => Lucide::FileJson,
+            IconName::FileText => Lucide::FileText,
+            IconName::FileTerminal => Lucide::FileTerminal,
+            IconName::FileCog => Lucide::FileCog,
             IconName::GitBranch => Lucide::GitBranch,
             IconName::GitCompareArrows => Lucide::GitCompareArrows,
             IconName::Menu => Lucide::Menu,
