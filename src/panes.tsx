@@ -18,6 +18,7 @@ import { effect, platform, signal, Text, View, type ContextMenuEvent, type Mouse
 import { DockArea, type DockAreaLayout, type DockTab } from "nsh/base";
 import { Icon, MdPreview, Shell, Tabs, TextArea, type TabState } from "nsvim-native";
 import { BarEnd, EmptyBar } from "./buffer-line";
+import { fileIcon } from "./icons";
 import { MarkdownPreview } from "./markdown-preview";
 import { DRAG } from "./title-bar";
 import { closeGroup, groups, neighbour, panelsOf, sameLayout, split, sync, topLeft, topRight } from "./dock-layout";
@@ -118,6 +119,14 @@ function Tab(props: { tab: () => TabState | undefined; index: () => number; font
             if (!props.preview) then(() => Tabs.openMenu(props.index(), e.pagePosition.x, e.pagePosition.y));
           }}
         >
+          {/* While tab icons are on, Rust gives the file's language. */}
+          <If when={tab().lang}>
+            {(lang) => (
+              <View class={`mr-1.5 ${fileIcon(lang()).class}`} testID={`tab-icon-${props.index()}`}>
+                <Icon name={fileIcon(lang()).name} size={props.font().size + 1} />
+              </View>
+            )}
+          </If>
           <Label font={props.font} on={tab().on} text={tab().name} />
           {/* Only the mark's square takes the click, not the tab's full height. */}
           <View
@@ -157,7 +166,7 @@ export function Panes(props: { font: () => Font; lead: () => number }) {
   const tabOf = (panel: string): TabState | undefined => {
     if (!isPreview(panel)) return tabs()[indexOf(panel)];
     const file = tabs().find((t) => t.id === previewDoc());
-    return file && { id: file.id, name: `Preview ${file.name}`, dirty: false, on: false };
+    return file && { id: file.id, name: `Preview ${file.name}`, lang: "", dirty: false, on: false };
   };
 
   /** Rust's tabs follow the order of the panes, so the next and previous file follow what
