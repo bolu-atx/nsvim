@@ -318,6 +318,18 @@ fn ex_commands_that_ask_the_app() {
 }
 
 #[test]
+fn markdown_preview_asks_the_app_for_a_markdown_file_only() {
+    let mut e = ed("# Title");
+    e.docs[0].buf.path = Some(PathBuf::from("/abs/notes.md"));
+    assert_eq!(run_ex(&mut e, "MarkdownPreview"), vec![Action::MarkdownPreview]);
+    assert_eq!(run_ex(&mut e, "Preview"), vec![Action::MarkdownPreview]);
+    e.docs[0].buf.path = Some(PathBuf::from("/abs/main.rs"));
+    let acts = run_ex(&mut e, "MarkdownPreview");
+    assert!(matches!(acts.as_slice(), [Action::Error(m)] if m.starts_with("E474")), "{acts:?}");
+    assert!(e.msg.as_ref().is_some_and(|m| m.text.contains("not a Markdown file")));
+}
+
+#[test]
 fn cmdline_moves_deletes_and_recalls() {
     let mut e = ed("x");
     let line = |e: &crate::editor::Editor| e.cmd.as_ref().map(|c| c.text.clone()).unwrap_or_default();

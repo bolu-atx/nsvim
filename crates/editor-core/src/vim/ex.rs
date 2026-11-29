@@ -129,6 +129,13 @@ fn run(ed: &mut Editor, line: &str, out: &mut Vec<Action>) -> Res {
         "Setup" => out.push(Action::Setup),
         // Not `update`: in Vim that writes the file when it changed.
         "Update" => out.push(Action::Update),
+        "MarkdownPreview" | "Preview" => {
+            need_doc(ed)?;
+            if !crate::syntax::is_markdown(ed.buf().path.as_deref()) {
+                return Err("E474: Invalid argument: not a Markdown file".into());
+            }
+            out.push(Action::MarkdownPreview);
+        }
         "Keys" | "keys" | "h" | "help" => out.push(Action::KeyList(args.trim().to_string())),
         "Commands" => out.push(Action::Palette),
         "Find" | "find" | "Files" => out.push(Action::FindFile),

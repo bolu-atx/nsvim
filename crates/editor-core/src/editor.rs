@@ -215,6 +215,9 @@ pub enum Action {
     Setup,
     /// Check for a new release and install it (`:Update`).
     Update,
+    /// Show the Markdown preview of the active buffer to the side, or close it
+    /// (`:MarkdownPreview`, `SPC m p`).
+    MarkdownPreview,
     /// Open the leader (Space) key menu.
     LeaderMenu,
     /// Open the command palette.
