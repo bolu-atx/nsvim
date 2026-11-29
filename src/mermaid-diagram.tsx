@@ -1,11 +1,11 @@
 // Mermaid diagrams. NSH's script runtime has no DOM, so Mermaid runs in one hidden web view
 // (`MermaidHost`, mounted once). `MermaidDiagram` asks it for an SVG and draws the SVG with
-// NSH's own vector view (`Drawing`). Rust gives the page (`Mermaid.page`) and the theme colours.
+// NSH's image view (`Drawing`). Rust gives the page (`Mermaid.page`) and the theme colours.
 //
 // The app posts `{ id, code, themeVariables }`. The page answers `{ id, svg }` or `{ id, error }`,
 // and `{ ready: true }` once when it can take requests.
 
-import { effect, signal, Text, View, WebView, type WebViewRef } from "nsh";
+import { effect, Scroll, signal, Text, View, WebView, type WebViewRef } from "nsh";
 import { Mermaid, Drawing, type MermaidColors } from "nsvim-native";
 import { cacheKey, errorLine, fixedSvg, makeQueue, svgSize, themeVariables } from "./mermaid-logic";
 
@@ -117,7 +117,7 @@ function Fallback(props: { code: string; error: string }) {
   );
 }
 
-/** A Mermaid diagram of `code`, drawn as a vector. It shows a placeholder while it renders, and
+/** A Mermaid diagram of `code`, drawn as an image. It shows a placeholder while it renders, and
  * the code with the error when it cannot. */
 export function MermaidDiagram(props: { code: string }) {
   listenForTheme();
@@ -155,8 +155,14 @@ export function MermaidDiagram(props: { code: string }) {
     return s.kind === "error" ? s : undefined;
   };
   return (
-    <View class="self-start" testID="mermaid-diagram">
-      <If when={drawn()}>{(d) => <Drawing markup={d().svg} width={d().width} height={d().height} />}</If>
+    <View class="self-start max-w-full" testID="mermaid-diagram">
+      <If when={drawn()}>
+        {(d) => (
+          <Scroll horizontal class="max-w-full">
+            <Drawing markup={d().svg} width={d().width} height={d().height} />
+          </Scroll>
+        )}
+      </If>
       <If when={shown().kind === "pending"}>
         <Text class="text-[13px] text-muted-foreground">Drawing the diagram</Text>
       </If>

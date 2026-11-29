@@ -122,9 +122,10 @@ pub struct DrawingProps {
     pub height: Prop<f32>,
 }
 
-/// An SVG document, drawn as a vector by NSH.
+/// An SVG document, drawn as an image. NSH's `svg` element draws no text, so a diagram in it
+/// has no labels. The image path draws text with the system fonts.
 #[component]
 pub fn Drawing(props: DrawingProps) -> impl IntoElement {
     let (markup, width, height) = (props.markup, props.width, props.height);
-    svg(move || ImageSrc::svg_markup(&markup.get())).w(move || px(width.get())).h(move || px(height.get())).flex_shrink_0().into_element()
+    image(move || ImageSrc::svg_markup(&markup.get())).w(move || px(width.get())).h(move || px(height.get())).flex_shrink_0().into_element()
 }
