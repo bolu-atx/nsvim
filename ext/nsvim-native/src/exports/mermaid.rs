@@ -1,5 +1,6 @@
-//! `Mermaid`: what the Mermaid diagrams need from Rust (`src/mermaid-diagram.tsx`). It gives
-//! the page for the hidden web view and the colours of the theme now on screen.
+//! `Mermaid`: what the Mermaid diagrams need from Rust (`src/mermaid-diagram.tsx`): the colours
+//! of the theme now on screen, and the view that draws an SVG. Mermaid's script is a file of the
+//! interface (`assets/mermaid`), not a part of any program.
 
 use std::cell::RefCell;
 
@@ -7,12 +8,6 @@ use nsh_core::element::ImageSrc;
 use nsh_core::prelude::*;
 
 use crate::theme::Palette;
-
-/// Mermaid's own script, from npm (MIT, `assets/mermaid/LICENSE`).
-const MERMAID_JS: &str = include_str!("../../../../assets/mermaid/mermaid.min.js");
-
-/// The glue of the page: it renders what the app posts and posts the SVG back.
-const GLUE_JS: &str = include_str!("mermaid_glue.js");
 
 /// The colours that Mermaid's `themeVariables` take, as `#rrggbb`.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
@@ -84,17 +79,6 @@ pub struct Mermaid;
 
 #[module]
 impl Mermaid {
-    /// The page for the hidden web view: a strict content security policy, Mermaid and the glue.
-    /// The page has no network access.
-    pub fn page() -> String {
-        let csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'";
-        format!(
-            "<!doctype html><html><head><meta charset=\"utf-8\">\
-             <meta http-equiv=\"Content-Security-Policy\" content=\"{csp}\">\
-             </head><body><script>{MERMAID_JS}</script><script>{GLUE_JS}</script></body></html>"
-        )
-    }
-
     /// Calls `listener` with the theme colours now, and after each theme change.
     pub fn on_theme(#[args(colors)] listener: Callback<MermaidColors>) -> Stop {
         let id = SHOWN.with(|s| {

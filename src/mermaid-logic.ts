@@ -116,6 +116,18 @@ export function errorLine(error: string): string {
   return error.split("\n").find((l) => l.trim() !== "")?.trim() ?? "The diagram has an error";
 }
 
+/** The page for the hidden web view: a strict content security policy, then `scripts` in order.
+ * The page has no network access. The body has a fixed width, because the web view has none and
+ * some diagrams (Gantt) take the width of their container. */
+export function pageHtml(scripts: string[]): string {
+  const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'";
+  return (
+    `<!doctype html><html><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="${csp}"></head>` +
+    `<body style="width:1000px">${scripts.map((s) => `<script>${s}</script>`).join("")}</body></html>`
+  );
+}
+
 /** A queue of text for a page that is not ready yet. `send` goes on at once when the page is
  * ready, and holds the text until `ready` when it is not. */
 export function makeQueue(post: (text: string) => void) {
@@ -130,9 +142,10 @@ export function makeQueue(post: (text: string) => void) {
       up = true;
       for (const t of held.splice(0)) post(t);
     },
-    /** The page is gone: hold the text again. */
+    /** The page is gone. Drop the held text, and hold the next. */
     reset() {
       up = false;
+      held.length = 0;
     },
   };
 }

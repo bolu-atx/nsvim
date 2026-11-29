@@ -386,6 +386,43 @@ impl App {
         }
     }
 
+    /// A `:{range}!cmd` filter finished: replace the lines with its output, as one undo step.
+    pub(super) fn filtered(
+        &mut self,
+        path: PathBuf,
+        version: u64,
+        first: usize,
+        last: usize,
+        result: Result<(i32, String, String), String>,
+    ) {
+        let (code, out, err) = match result {
+            Ok(r) => r,
+            Err(e) => return self.ed.error(e),
+        };
+        if code != 0 {
+            let why = err.lines().next().unwrap_or("").to_string();
+            return self.ed.error(format!("the filter exited {code}, nothing changed: {why}"));
+        }
+        let Some(i) = self.doc_index(&path) else { return };
+        let doc = &mut self.ed.docs[i];
+        if doc.buf.version() != version {
+            return self.ed.error("the buffer changed while the filter ran, nothing changed");
+        }
+        let last = last.min(doc.buf.last_line());
+        let a = doc.buf.idx(editor::buffer::Pos::new(first, 0));
+        let b = if last < doc.buf.last_line() { doc.buf.idx(editor::buffer::Pos::new(last + 1, 0)) } else { doc.buf.len_chars() };
+        let ends_open = b == doc.buf.len_chars() && !doc.buf.slice(a, b).ends_with('\n');
+        let text = if ends_open { out.strip_suffix('\n').unwrap_or(&out).to_string() } else { out };
+        let at = doc.view.cursor;
+        doc.buf.begin(at);
+        doc.buf.replace(a, b, &text);
+        doc.buf.commit(editor::buffer::Pos::new(first, 0));
+        doc.view.cursor = doc.buf.clamp(editor::buffer::Pos::new(first, 0), false);
+        let n = text.lines().count();
+        self.edited();
+        self.ed.message(format!("{} lines filtered into {n}", last - first + 1));
+    }
+
     /// Shows the file of tab `i` from the mouse: a click on its tab.
     pub fn show_tab(&mut self, i: usize) {
         if i >= self.ed.docs.len() {

@@ -15,7 +15,7 @@
 import { effect, Scroll, signal, View, type ViewRef } from "nsh";
 import { TextView } from "nsh/base";
 import { CodeColors, MdPreview, Shell, type MdPreviewBlock, type MdPreviewState } from "nsvim-native";
-import { MermaidDiagram } from "./mermaid-diagram";
+import { MermaidDiagram, useMermaid } from "./mermaid-diagram";
 
 /** The fenced blocks that become custom nodes. */
 const EXTENSIONS = [{ name: "mermaid", language: "mermaid" }];
@@ -23,15 +23,24 @@ const EXTENSIONS = [{ name: "mermaid", language: "mermaid" }];
 /** One block. `on` is true when the editor's cursor is in it. */
 function Block(props: { block: () => MdPreviewBlock; on: () => boolean }) {
   let node: ViewRef | undefined;
-  // The block of the cursor stays in sight. The pane scrolls just enough to bring it in.
+  // The block of the cursor stays in sight. The pane scrolls just enough to bring it in. A new
+  // block can do so only after its first layout.
+  let laidOut = false;
+  const reveal = () => {
+    if (laidOut) node?.reveal({ vertical: "nearest", animated: false });
+  };
   effect(() => {
-    if (props.on()) node?.reveal({ vertical: "nearest", animated: false });
+    if (props.on()) reveal();
   });
   return (
     <View
       ref={(n) => {
         node = n;
-        if (props.on()) n?.reveal({ vertical: "nearest", animated: false });
+      }}
+      onLayout={() => {
+        if (laidOut) return;
+        laidOut = true;
+        if (props.on()) reveal();
       }}
       class="px-2 rounded-(--radius)"
       classList={{ "bg-surface-raised": props.on() }}
@@ -61,6 +70,7 @@ function Block(props: { block: () => MdPreviewBlock; on: () => boolean }) {
 
 /** The preview pane. */
 export function MarkdownPreview() {
+  useMermaid();
   const state = signal<MdPreviewState>({ doc: -1, version: 0, blocks: [] });
   // The cursor changes on almost every key, so its line is a part of its own.
   const line = signal(-1);

@@ -1,13 +1,19 @@
 // Mermaid diagrams. NSH's script runtime has no DOM, so Mermaid runs in one hidden web view
-// (`MermaidHost`, mounted once). `MermaidDiagram` asks it for an SVG and draws the SVG with
-// NSH's image view (`Drawing`). Rust gives the page (`Mermaid.page`) and the theme colours.
+// (`MermaidHost`). `MermaidDiagram` asks it for an SVG and draws the SVG with NSH's image view
+// (`Drawing`). Rust gives the theme colours.
+//
+// The web view and Mermaid cost time and memory, so they start with the first diagram that is
+// not in the cache. They stop when the last preview closes (`useMermaid`). The scripts are files
+// beside the bundle, and `fetch` reads them when the web view starts.
 //
 // The app posts `{ id, code, themeVariables }`. The page answers `{ id, svg }` or `{ id, error }`,
 // and `{ ready: true }` once when it can take requests.
 
-import { effect, Scroll, signal, Text, View, WebView, type WebViewRef } from "nsh";
+import { cleanup, effect, Scroll, signal, Text, View, WebView, type WebViewRef } from "nsh";
 import { Mermaid, Drawing, type MermaidColors } from "nsvim-native";
-import { cacheKey, errorLine, fixedSvg, makeQueue, svgSize, themeVariables } from "./mermaid-logic";
+import mermaidUrl from "../assets/mermaid/mermaid.min.js?url";
+import pageUrl from "../assets/mermaid/page.js?url";
+import { cacheKey, errorLine, fixedSvg, makeQueue, pageHtml, svgSize, themeVariables } from "./mermaid-logic";
 
 type Answer = { svg: string } | { error: string };
 
@@ -22,6 +28,33 @@ const cache = new Map<string, string>();
 const inflight = new Map<string, Promise<Answer>>();
 const waiting = new Map<number, (a: Answer) => void>();
 const queue = makeQueue((text) => page?.postMessage(text));
+
+/** Whether a diagram asked for the page since a preview opened. */
+const needed = signal(false);
+/** The previews that show now. A move to another pane may make the new one before the old goes. */
+let previews = 0;
+
+/** Whether `MermaidHost` must show. */
+export const mermaidNeeded = () => needed();
+
+/** Answers every request that waits with `error`. */
+function failAll(error: string) {
+  const all = [...waiting.values()];
+  waiting.clear();
+  inflight.clear();
+  for (const done of all) done({ error });
+}
+
+/** Lets the diagrams in this component start the web view. The web view stops when the last such
+ * component goes. The cache of the SVGs stays. */
+export function useMermaid() {
+  previews++;
+  cleanup(() => {
+    if (--previews > 0) return;
+    needed.set(false);
+    failAll("The preview closed.");
+  });
+}
 
 let listening = false;
 function listenForTheme() {
@@ -40,6 +73,7 @@ function render(code: string, c: MermaidColors): Promise<Answer> {
   if (hit !== undefined) return Promise.resolve({ svg: hit });
   const running = inflight.get(key);
   if (running) return running;
+  needed.set(true);
   const id = nextId++;
   const answer = new Promise<Answer>((resolve) => {
     const timer = setTimeout(() => {
@@ -52,7 +86,8 @@ function render(code: string, c: MermaidColors): Promise<Answer> {
     });
     queue.send(JSON.stringify({ id, code, themeVariables: themeVariables(c) }));
   }).then((a) => {
-    inflight.delete(key);
+    // After `failAll`, the key may belong to a newer request.
+    if (inflight.get(key) === answer) inflight.delete(key);
     if ("svg" in a) cache.set(key, a.svg);
     return a;
   });
@@ -77,19 +112,45 @@ function onPageMessage(data: string) {
   done(msg.svg !== undefined ? { svg: msg.svg } : { error: msg.error ?? "The diagram has an error." });
 }
 
+async function readFile(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response.text();
+}
+
 /** The one hidden web view that renders every diagram. It has no size, is not shown and takes
- * no focus. Mount it once, inside `Workspace`. */
+ * no focus. `App` mounts it once, inside `Workspace`, while `mermaidNeeded`. */
 export function MermaidHost() {
-  listenForTheme();
-  WebView.available().then((ok) => available.set(ok));
+  const html = signal<string | null>(null);
+  let gone = false;
+  // The queue follows this component, not the previews. When a preview moves to another pane,
+  // `needed` can change twice at once, and then this component and its page stay.
+  cleanup(() => {
+    gone = true;
+    page = null;
+    queue.reset();
+  });
+  async function load() {
+    const ok = await WebView.available();
+    available.set(ok);
+    if (!ok || gone) return;
+    const scripts = await Promise.all([readFile(mermaidUrl), readFile(pageUrl)]);
+    if (!gone) html.set(pageHtml(scripts));
+  }
+  load().catch((e) => {
+    console.error("mermaid:", e);
+    if (gone) return;
+    failAll("Mermaid did not load.");
+    // The next diagram tries again.
+    needed.set(false);
+  });
   return (
-    <If when={available()}>
+    <If when={html()}>
       <WebView
         ref={(n) => {
           page = n ?? null;
-          if (!n) queue.reset();
         }}
-        html={Mermaid.page()}
+        html={html() ?? ""}
         focusable={false}
         accessibilityElementsHidden={true}
         style={{ position: "absolute", width: 0, height: 0, opacity: 0 }}
