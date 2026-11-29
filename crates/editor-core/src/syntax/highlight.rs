@@ -10,7 +10,7 @@ use std::path::Path;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Node, Parser, Query, QueryCursor};
 
-use super::langs::{Lang, lang_for, lang_named};
+use super::langs::{Lang, lang_for, lang_named, snippet_path};
 use super::{parse_str, with_tree};
 use crate::buffer::Buffer;
 
@@ -231,6 +231,31 @@ pub fn runs(buf: &Buffer, path: Option<&Path>, first: usize, count: usize) -> Ve
             paint[cs..ce].fill(Some(*k));
         }
         out.push(runs_of_paint(&paint));
+    }
+    out
+}
+
+/// The coloured runs of a code block that names its language, as byte ranges of `code`, in order,
+/// with no overlap. A language with no grammar gives none. The Markdown preview colours its code
+/// blocks with it.
+pub fn snippet(language: &str, code: &str) -> Vec<(Range<usize>, Kind)> {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    code.hash(&mut hasher);
+    let Some(path) = snippet_path(language, hasher.finish()) else { return Vec::new() };
+    let buf = Buffer::from_str(code);
+    let lines: Vec<&str> = code.split('\n').collect();
+    let mut out = Vec::new();
+    let mut start = 0;
+    for (line, runs) in runs(&buf, Some(&path), 0, lines.len()).into_iter().enumerate() {
+        let text = lines.get(line).copied().unwrap_or("");
+        let at: Vec<usize> = text.char_indices().map(|(i, _)| i).chain([text.len()]).collect();
+        for (r, kind) in runs {
+            if kind != Kind::Text && r.end < at.len() {
+                out.push((start + at[r.start]..start + at[r.end], kind));
+            }
+        }
+        start += text.len() + 1;
     }
     out
 }

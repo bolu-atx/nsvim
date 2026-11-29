@@ -84,6 +84,18 @@ pub fn lang_for(path: Option<&Path>) -> Option<Lang> {
 
 /// The language a Markdown code block names after its fence: `rust`, `py`, `sh`.
 pub fn lang_named(name: &str) -> Option<Lang> {
+    lang_for(Some(Path::new(&format!("x.{}", ext_named(name)))))
+}
+
+/// A made-up file name in the language that a code block names, or `None` for a language with no
+/// grammar. `salt` makes the name unique, as the tree cache keys on the name.
+pub fn snippet_path(name: &str, salt: u64) -> Option<std::path::PathBuf> {
+    let path = std::path::PathBuf::from(format!("snippet-{salt}.{}", ext_named(name)));
+    lang_for(Some(&path)).map(|_| path)
+}
+
+/// The file extension of the language that a code block names after its fence.
+fn ext_named(name: &str) -> String {
     let name = name.trim().to_ascii_lowercase();
     let ext = match name.as_str() {
         "rust" => "rs",
@@ -99,7 +111,7 @@ pub fn lang_named(name: &str) -> Option<Lang> {
         "docker" => "dockerfile",
         other => other,
     };
-    lang_for(Some(Path::new(&format!("x.{ext}"))))
+    ext.to_string()
 }
 
 impl Lang {

@@ -28,6 +28,9 @@ pub mod palette;
 mod palette_tests;
 pub mod panes;
 pub mod picker;
+pub mod preview;
+#[cfg(test)]
+mod preview_tests;
 pub mod project;
 pub mod review;
 pub mod save_as;
@@ -236,6 +239,8 @@ pub struct App {
     pub welcome: Option<Vec<PathBuf>>,
     /// The find bar over the panes, while it shows.
     pub find: Option<find::FindBar>,
+    /// The Markdown preview pane, while it shows.
+    pub preview: Option<preview::Preview>,
 }
 
 impl App {
@@ -354,6 +359,7 @@ impl App {
             update: None,
             welcome: None,
             find: None,
+            preview: None,
         }
     }
 
@@ -401,6 +407,7 @@ impl App {
         self.ask_blame(clock, tx);
         self.write_swaps(clock, tx);
         self.lsp_sync(clock, tx);
+        self.preview_sync(clock, tx);
         self.check_waiters();
         self.refresh_proposals();
         let title = match (&self.screen, self.on_settings, self.ed.has_doc()) {

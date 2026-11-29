@@ -11,7 +11,9 @@ mod command;
 mod find;
 mod icon;
 mod main_menu;
+mod mermaid;
 mod overlays;
+mod preview;
 mod settings;
 mod setup;
 mod status;
@@ -31,7 +33,9 @@ pub use command::*;
 pub use find::*;
 pub use icon::*;
 pub use main_menu::*;
+pub use mermaid::*;
 pub use overlays::*;
+pub use preview::*;
 pub use settings::*;
 pub use setup::*;
 pub use status::*;
@@ -45,11 +49,15 @@ pub fn register(registry: &mut Registry) {
         .register::<Workspace>()
         .register::<TextArea>()
         .register::<Icon>()
+        .register::<CodeColors>()
+        .register::<Drawing>()
         .module::<Shell>()
         .module::<Overlays>()
         .module::<FileTree>()
         .module::<Tabs>()
+        .module::<MdPreview>()
         .module::<MainMenu>()
+        .module::<Mermaid>()
         .module::<Status>()
         .module::<Cmdline>()
         .module::<Find>()

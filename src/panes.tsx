@@ -16,15 +16,20 @@
 
 import { effect, platform, signal, Text, View, type ContextMenuEvent, type MouseEvent, type ViewRef } from "nsh";
 import { DockArea, type DockAreaLayout, type DockTab } from "nsh/base";
-import { Icon, Shell, Tabs, TextArea, type TabState } from "nsvim-native";
+import { Icon, MdPreview, Shell, Tabs, TextArea, type TabState } from "nsvim-native";
 import { BarEnd, EmptyBar } from "./buffer-line";
 import { fileIcon } from "./icons";
+import { MarkdownPreview } from "./markdown-preview";
 import { DRAG } from "./title-bar";
 import { closeGroup, groups, neighbour, panelsOf, sameLayout, split, sync, topLeft, topRight } from "./dock-layout";
 
 /** The font of the interface: the chrome has fixed heights, so its text follows config.toml's
  * size and not the system text size. */
 export type Font = { family: string; size: number };
+
+/** The key of the preview pane of file `doc` in the dock. The keys of the files are their numbers. */
+const previewKey = (doc: number) => `preview:${doc}`;
+const isPreview = (key: string) => key.startsWith("preview:");
 
 /** Runs `f`, then gives the keys back to the editor. */
 function then(f: () => void) {
@@ -84,13 +89,15 @@ function Mark(props: { font: () => Font; index: number; dirty: boolean }) {
 
 /** What a tab shows: the file's name and its close button. The area wraps it: its press
  * displays the tab, and its drag moves it. `index` is the file's place in Rust's tabs. */
-function Tab(props: { tab: () => TabState | undefined; index: () => number; font: () => Font }) {
+function Tab(props: { tab: () => TabState | undefined; index: () => number; font: () => Font; preview?: boolean }) {
   let node: ViewRef | undefined;
   // The tab of the active file stays in sight: when its file becomes the active one, the tab bar
   // scrolls just enough to bring it in. The area's own reveal runs before the first layout.
   effect(() => {
     if (props.tab()?.on) node?.reveal({ horizontal: "nearest", animated: false });
   });
+  /** Closes the file, or the preview. */
+  const close = () => (props.preview ? MdPreview.close() : Tabs.close(props.index()));
   return (
     <If when={props.tab()}>
       {(tab) => (
@@ -101,13 +108,16 @@ function Tab(props: { tab: () => TabState | undefined; index: () => number; font
           }}
           class="flex-row h-9 items-center pl-3 pr-1.5"
           accessibilityLabel={tab().name}
-          testID={`tab-${props.index()}`}
+          testID={props.preview ? "tab-preview" : `tab-${props.index()}`}
           // A press shows the file and gives it the keys, also in a pane that already displays it.
-          onPress={() => then(() => Tabs.showFile(tab().id))}
+          // The preview is no file: its press only gives the keys back.
+          onPress={() => then(() => (props.preview ? undefined : Tabs.showFile(tab().id)))}
           onMouseUp={(e: MouseEvent) => {
-            if (e.button === "middle") then(() => Tabs.close(props.index()));
+            if (e.button === "middle") then(close);
           }}
-          onContextMenu={(e: ContextMenuEvent) => then(() => Tabs.openMenu(props.index(), e.pagePosition.x, e.pagePosition.y))}
+          onContextMenu={(e: ContextMenuEvent) => {
+            if (!props.preview) then(() => Tabs.openMenu(props.index(), e.pagePosition.x, e.pagePosition.y));
+          }}
         >
           {/* While tab icons are on, Rust gives the file's language. */}
           <If when={tab().lang}>
@@ -124,8 +134,8 @@ function Tab(props: { tab: () => TabState | undefined; index: () => number; font
             style={{ width: props.font().size + 7, height: props.font().size + 7 }}
             role="button"
             accessibilityLabel="Close"
-            testID={`tab-close-${props.index()}`}
-            onPress={() => then(() => Tabs.close(props.index()))}
+            testID={props.preview ? "tab-close-preview" : `tab-close-${props.index()}`}
+            onPress={() => then(close)}
           >
             {/* Each mark is its own icon, made again only when the tab becomes dirty or clean. */}
             <If when={tab().dirty} else={<Mark font={props.font} index={props.index()} dirty={false} />}>
@@ -150,11 +160,19 @@ export function Panes(props: { font: () => Font; lead: () => number }) {
   let near: string | undefined;
   const keyOf = (t: TabState) => String(t.id);
   const indexOf = (panel: string) => tabs().findIndex((t) => keyOf(t) === panel);
+  // The file whose Markdown preview shows as a pane. It is a panel of the dock, not a file.
+  const previewDoc = signal<number | undefined>(undefined);
+  /** The tab of panel `panel`: a file's, or the preview's, named after its file. */
+  const tabOf = (panel: string): TabState | undefined => {
+    if (!isPreview(panel)) return tabs()[indexOf(panel)];
+    const file = tabs().find((t) => t.id === previewDoc());
+    return file && { id: file.id, name: `Preview ${file.name}`, lang: "", dirty: false, on: false };
+  };
 
   /** Rust's tabs follow the order of the panes, so the next and previous file follow what
    * shows. */
   const order = (l: DockAreaLayout) => {
-    const keys = panelsOf(l);
+    const keys = panelsOf(l).filter((k) => !isPreview(k));
     if (keys.join(",") !== tabs().map(keyOf).join(",")) Tabs.order(keys.map(Number));
   };
 
@@ -167,7 +185,7 @@ export function Panes(props: { font: () => Font; lead: () => number }) {
       const to = neighbour(l, active, cmd === "pane-next" ? 1 : -1);
       if (to === undefined) Tabs.say("only one pane");
       // The press of a pane's tab does the same: its file gets the keys.
-      else Tabs.showFile(Number(to));
+      else if (!isPreview(to)) Tabs.showFile(Number(to));
       return l;
     }
     const next = cmd === "pane-close" ? closeGroup(l, active) : split(l, active, cmd === "split-down" ? "vertical" : "horizontal");
@@ -177,10 +195,16 @@ export function Panes(props: { font: () => Font; lead: () => number }) {
 
   Tabs.onChange((s) => {
     tabs.set(s.tabs);
-    const keys = s.tabs.map(keyOf);
+    previewDoc.set(s.preview ?? undefined);
+    const files = s.tabs.map(keyOf);
+    const pk = s.preview == null ? undefined : previewKey(s.preview);
+    const keys = pk ? [...files, pk] : files;
     const on = s.tabs.find((t) => t.on);
     const active = on ? keyOf(on) : undefined;
+    const opened = pk !== undefined && !panelsOf(layout()).includes(pk);
     let next = sync(layout(), keys, active, near);
+    // A new preview opens to the side of its file, in a pane of its own.
+    if (pk && opened) next = split(next, pk, "horizontal") ?? next;
     near = active;
     const ask = s.pane;
     if (ask && asked !== undefined && ask.seq !== asked && active !== undefined) next = pane(next, ask.cmd, active);
@@ -217,12 +241,26 @@ export function Panes(props: { font: () => Font; lead: () => number }) {
             if (!on || shown().has(keyOf(on))) return;
             const group = groups(e.layout.center).find((g) => g.panels.includes(keyOf(on)));
             const next = group?.panels[group.activeIndex ?? 0];
-            if (next !== undefined) then(() => Tabs.showFile(Number(next)));
+            if (next !== undefined && !isPreview(next)) then(() => Tabs.showFile(Number(next)));
           }}
-          panels={tabs().map((t) => ({ id: keyOf(t), zoomable: false }))}
-          renderPanel={(p) => <TextArea doc={Number(p.id)} shown={shown().has(p.id)} />}
+          panels={[
+            ...tabs().map((t) => ({ id: keyOf(t), zoomable: false })),
+            ...(previewDoc() === undefined ? [] : [{ id: previewKey(previewDoc()!), zoomable: false }]),
+          ]}
+          renderPanel={(p) =>
+            isPreview(p.id) ? (
+              <MarkdownPreview />
+            ) : (
+              <TextArea doc={Number(p.id)} shown={shown().has(p.id)} />
+            )
+          }
           renderTab={(t: DockTab) => (
-            <Tab tab={() => tabs()[indexOf(t.panel)]} index={() => indexOf(t.panel)} font={props.font} />
+            <Tab
+              tab={() => tabOf(t.panel)}
+              index={() => indexOf(t.panel)}
+              font={props.font}
+              preview={isPreview(t.panel)}
+            />
           )}
           renderToolbar={(t: DockTab) => (
             <If when={topRight(layout().center)?.panels.includes(t.panel)}>
@@ -236,7 +274,7 @@ export function Panes(props: { font: () => Font; lead: () => number }) {
           )}
           renderDragPreview={(t: DockTab) => (
             <View class="flex-row items-center h-9 px-3 bg-surface-raised border border-border opacity-90">
-              <Label font={props.font} on text={tabs()[indexOf(t.panel)]?.name ?? ""} />
+              <Label font={props.font} on text={tabOf(t.panel)?.name ?? ""} />
             </View>
           )}
           groupClass="bg-background"

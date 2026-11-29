@@ -440,6 +440,11 @@ fn every_palette_command_does_what_it_says() {
     f.settle("e.txt is clean again", |a| !a.ed.buf().is_dirty());
     run_check(&mut f, t, "close-all", "close-all closes every tab", |a| a.ed.docs.is_empty());
 
+    // The Markdown preview opens for a Markdown file. `tests/preview.rs` runs the pane.
+    let md = write(dir.path(), "notes.md", "# Notes\n");
+    open(&mut f, &md);
+    run_check(&mut f, t, "markdown-preview", "markdown-preview shows the preview", |a| a.preview.is_some());
+
     // An entry added to the palette must be added here too.
     for c in nsvim_native::app::palette::COMMANDS {
         assert!(tested.contains(&c.id), "\"{}\" ({}) shows in the palette but this test does not run it", c.label, c.id);

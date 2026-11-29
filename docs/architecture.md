@@ -94,6 +94,7 @@ asks Rust for changes.
 | `App.tsx` | The window: setup, or the editor with Settings over it. |
 | `src/buffer-line.tsx` | The top of the window, which has no title bar row: the project folder over the tree, the window controls and the menu button at the start of the tab bar without the tree, and the empty end of the tab bar, which drags the window. |
 | `src/panes.tsx`, `src/dock-layout.ts` | The panes of the open files in NSH's `DockArea`: a tab bar for each pane, tab drags, and splits from a tab dropped on a pane's edge. |
+| `src/markdown-preview.tsx` | The Markdown preview pane (key `preview:<doc>` in the dock): a `TextView` for each top-level block of the file, from `MdPreview`. |
 | `src/tree.tsx` | The file tree. |
 | `src/status-line.tsx`, `src/command-line.tsx` | The status line and the command line. |
 | `src/overlays/` | The leader menu, the finder with its pickers, and the in-app context menu. |
@@ -110,6 +111,8 @@ asks Rust for changes.
 | `TextArea` | component | The code, drawn by Rust. With `doc`, a pane that shows that file. The pane of the active file has the cursor. |
 | `Icon` | component | A Lucide icon in the text colour. |
 | `Shell` | module | What the window shows, `focusKeys`, and the close button. |
+| `CodeColors` | component | Gives the `TextView`s inside it the editor's syntax colours. |
+| `MdPreview` | module | The text of the Markdown preview in blocks, the cursor line, and the changes its clicks ask for. |
 | `Overlays`, `FileTree`, `Tabs`, `Status`, `Cmdline`, `SettingsPage`, `SetupFlow`, `Welcome` | modules | The state of one area each, and the changes its clicks ask for. |
 
 ### The bridge

@@ -12,6 +12,20 @@ fn kind_at(lines: &[LineRuns], line: usize, col: usize) -> Option<Kind> {
 }
 
 #[test]
+fn a_snippet_gives_byte_ranges_by_the_name_of_its_language() {
+    let code = "fn é() {}\nlet s = \"hi\";";
+    let runs = snippet("rust", code);
+    let first = runs.first().expect("runs");
+    assert_eq!((&code[first.0.clone()], first.1), ("fn", Kind::Keyword));
+    let s = runs.iter().find(|(_, k)| *k == Kind::String).expect("a string");
+    assert_eq!(&code[s.0.clone()], "\"hi\"");
+    assert!(snippet("no-such-language", code).is_empty());
+    // The same text twice gives the same runs, and a different text its own.
+    assert_eq!(snippet("rust", code), runs);
+    assert_ne!(snippet("rust", "// x"), runs);
+}
+
+#[test]
 fn rust_keywords_strings_and_comments_get_their_kinds() {
     let lines = of("fn main() {\n    let s = \"hi\"; // note\n}\n", "a.rs");
     assert_eq!(kind_at(&lines, 0, 0), Some(Kind::Keyword));

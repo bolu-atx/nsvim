@@ -68,6 +68,7 @@ it. `Esc` or any other key closes the popup. With the Space leader, the status l
 | `SPC s v`, `SPC s s` | Split the pane: move this tab to a new pane on the right, below. See [Panes](#panes) |
 | `SPC s n`, `SPC s p` | Give the keys to the next, the previous pane |
 | `SPC s c` | Close the pane. Its tabs join the pane next to it |
+| `SPC m p` | Show the Markdown preview beside this file, or close it. See [Markdown preview](#markdown-preview) |
 | `SPC y u`, `SPC y r` | Undo, redo one change |
 | `SPC y x`, `SPC y y`, `SPC y p` | Cut, copy, paste, on the Visual selection |
 | `SPC y a` | Select every line |
@@ -473,6 +474,7 @@ A command takes a range when the table shows one. The next section explains rang
 | `:e!` | Read the buffer again from disk and drop its changes |
 | `:vs`, `:vsp`, `:vsplit` | Move this tab to a new pane on the right. `:vsplit path` opens the file first |
 | `:sp`, `:split` | Move this tab to a new pane below. `:split path` opens the file first |
+| `:MarkdownPreview`, `:Preview` | Show the Markdown preview beside this file, or close it. A file that is not Markdown gives `E474`. See [Markdown preview](#markdown-preview) |
 | `:bn`, `:bnext` | Next tab |
 | `:bp`, `:bprev`, `:bprevious`, `:bN`, `:bNext` | Previous tab |
 | `:bd`, `:bdelete`, `:bw`, `:bwipeout` | Close the buffer. A modified buffer stays open |
@@ -808,6 +810,25 @@ move between panes. In Vim, `:close` closes the window. In NsVim it closes the t
 
 The View menu and the tab menu (a right-click on a tab) have the same commands.
 
+### Markdown preview
+
+`:MarkdownPreview` and `SPC m p` show the Markdown file as formatted text in a pane on the right
+of the file. The same command again closes the pane. So does the close button on its tab, named
+`Preview` and the file name. The preview shows one file at a time. It closes when its file closes.
+
+The preview follows the text. It reads the buffer again 150 ms after you stop typing.
+
+| Action | Does |
+| --- | --- |
+| Move the cursor in the file | The block at the cursor has a highlight in the preview, and scrolls into view |
+| Click a block | Move the file's cursor to the first line of the block |
+| Click a task box | Set `[ ]` or `[x]` in the file. `u` undoes it in one step |
+| Click a link to a path | Open that file in NsVim. A path is relative to the Markdown file |
+| Click a link to a web page | Open it in the system browser |
+
+Images load from their paths, relative to the Markdown file. A fenced block in `mermaid` shows as a
+diagram. Fenced code takes the same syntax colours as the editor.
+
 ### Pickers
 
 The file finder, project search, the buffer list, the command palette, the key list,
@@ -878,6 +899,7 @@ It has these commands:
 | `Pane: split right`, `Pane: split down` | Move this tab to a new pane on the right, below |
 | `Pane: focus next`, `Pane: focus previous` | Give the keys to the next, the previous pane |
 | `Pane: close` | Close the pane. Its tabs join the pane next to it |
+| `Markdown: toggle preview` | Show the Markdown preview beside this file, or close it |
 | `Undo`, `Redo` | Undo or redo one change |
 | `Cut`, `Copy`, `Paste`, `Select all` | The clipboard, on the selection or the Visual selection |
 | `Toggle comment`, `Move line up`, `Move line down`, `Delete line`, `Indent`, `Outdent` | Change the line, or the lines of the selection |
