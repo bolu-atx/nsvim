@@ -18,7 +18,7 @@ pub struct TabState {
     /// The tab shows.
     pub on: bool,
     /// The file's language (`editor::syntax::language_name`), for the tab's icon. Empty while
-    /// tab icons are off.
+    /// tab icons are off, and in a terminal, which draws each file icon as the same char.
     pub lang: String,
 }
 
@@ -58,6 +58,7 @@ pub struct BufferLineState {
 
 /// The buffer line's state.
 pub fn state_of(a: &App) -> BufferLineState {
+    let icons = a.cfg.ui.tab_icons && !crate::terminal();
     BufferLineState {
         project: a.tree.show.then(|| ProjectState { path: crate::app::tilde(&a.ed.root), width: a.tree.width }),
         tabs: a
@@ -70,7 +71,7 @@ pub fn state_of(a: &App) -> BufferLineState {
                 name: d.buf.name(),
                 dirty: d.buf.is_dirty(),
                 on: i == a.ed.active,
-                lang: if a.cfg.ui.tab_icons { editor::syntax::language_name(d.buf.path.as_deref()).into() } else { String::new() },
+                lang: if icons { editor::syntax::language_name(d.buf.path.as_deref()).into() } else { String::new() },
             })
             .collect(),
         pane: a.pane_ask.map(|(n, c)| PaneAsk { seq: n as f64, cmd: c.id().into() }),
