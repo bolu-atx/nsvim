@@ -360,6 +360,13 @@ impl Session {
                 me.poll();
             }
         });
+        // Files the system opens the app with, those that started it included.
+        spawn(async move {
+            loop {
+                let paths = next_open_files().await;
+                me.update(|a, tx| a.open_files(paths, tx));
+            }
+        });
         // The first poll sets the title and opens what is ready.
         set_timeout(Duration::from_millis(1), move || me.poll());
     }
@@ -411,6 +418,9 @@ impl Session {
     /// A wheel turn over the text area. `dy` is in points, positive scrolls down.
     pub fn wheel(&self, dx: f32, dy: f32, mods: Mods) {
         let e = WheelEvent { dx: -dx, dy: -dy, mods };
+        if self.app.with(|a| a.text_wheel_holds(&e)) {
+            return;
+        }
         self.update(|a, tx| a.text_wheel(e, tx));
     }
 

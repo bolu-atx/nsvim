@@ -9,13 +9,16 @@ use editor::syntax::highlight::Kind;
 use nsh_core::prelude::*;
 
 use crate::app::fx::{Mods, Phase, PointerEvent};
-use crate::model::{After, Caret, Frame, Level, Row, Seg, Shape, Sign};
+use crate::model::{After, Caret, Frame, Level, Row, RowKey, Seg, Shape, Sign};
 use crate::store::{Grid, Session};
 use crate::ui::style::{CodeFont, code_token, color};
 use crate::ui::{popups, review_view};
 
 /// Lines one notch of a mouse wheel scrolls.
 const WHEEL_LINES: f32 = 3.0;
+/// How long the cursor stays on, and then off, as it blinks. It also stays on this long after
+/// each move or edit before it starts to blink.
+const BLINK: std::time::Duration = std::time::Duration::from_millis(500);
 /// The space between the end of the code and the line blame, eight cells.
 const BLAME_GAP: &str = "        ";
 
@@ -66,7 +69,7 @@ pub fn text_area(s: Session, keys: ElementRef, doc: Option<u64>, shown: Memo<boo
     });
     let frame = computed(move || if live.get() { s.frame.get() } else { own_frame.get().unwrap_or_else(|| s.frame.get()) });
     let grid = computed(move || if live.get() { s.grid() } else { own_grid.get() });
-    let slots = computed(move || (0..frame.with(|f| f.rows.len())).collect::<Vec<usize>>());
+    let slots = computed(move || frame.with(|f| f.keys.clone()));
     let gutter = computed(move || frame.with(|f| f.gutter));
     // Where the area's top left is in the window, from the press that starts a drag. A drag
     // reports the pointer in the window.
@@ -203,7 +206,7 @@ pub fn text_area(s: Session, keys: ElementRef, doc: Option<u64>, shown: Memo<boo
 /// the live area.
 fn rows(
     s: Session,
-    slots: Memo<Vec<usize>>,
+    slots: Memo<Vec<RowKey>>,
     gutter: Memo<usize>,
     frame: Memo<Frame>,
     grid: Memo<Grid>,
@@ -212,26 +215,51 @@ fn rows(
     let ruler = computed(move || frame.with(|f| f.ruler));
     view()
         .flex_1()
-        .child(each(slots, |i: &usize| *i, move |i, _| slot(s, i.get_untracked(), gutter, frame, grid)))
+        .child(each(slots, |k: &RowKey| *k, move |k, _| slot(s, k.get_untracked(), gutter, frame, grid)))
         .child(when(move || ruler.get().is_some(), move || ruler_line(ruler, gutter, grid)))
         .child(when(move || frame.with(|f| f.caret.is_some()), move || caret(s, gutter)))
         .child(when(move || live.get(), move || popups::popups(s, gutter)))
 }
 
-/// Row slot `i`: rebuilt only when row `i` of the frame changes.
-fn slot(s: Session, i: usize, gutter: Memo<usize>, frame: Memo<Frame>, grid: Memo<Grid>) -> impl IntoElement {
-    let row = computed(move || frame.with(|f| f.rows.get(i).cloned()));
-    let id = format!("row-{i}");
+/// The row of `key`. A scroll moves the row and keeps its views. It is rebuilt only when what it
+/// shows changes. Its line number is a binding of its own: with relative numbers, a cursor move
+/// changes the number of every row and nothing else.
+fn slot(s: Session, key: RowKey, gutter: Memo<usize>, frame: Memo<Frame>, grid: Memo<Grid>) -> impl IntoElement {
+    let row = computed(move || frame.with(|f| f.keys.iter().position(|k| *k == key).and_then(|i| f.rows.get(i).cloned())));
+    let number = computed(move || match row.with(|r| r.as_ref().map(row_number)) {
+        Some(n) => SharedString::from(n),
+        None => SharedString::default(),
+    });
+    let look = computed(move || {
+        row.get().map(|mut r| {
+            if let Row::Line { number, .. } = &mut r {
+                number.clear();
+            }
+            r
+        })
+    });
+    let id = match key {
+        RowKey::Line(l, 0) => format!("line-{l}"),
+        RowKey::Line(l, p) => format!("line-{l}-{p}"),
+        RowKey::Past(n) => format!("past-{n}"),
+    };
     dynamic(move || {
         let g = grid.get();
         let font = s.font.get();
-        let el = match row.get() {
-            Some(r @ Row::Line { .. }) => line(g, &font, gutter.get(), r),
+        let el = match look.get() {
+            Some(r @ Row::Line { .. }) => line(g, &font, gutter.get(), r, number),
             Some(Row::Past) => past(g, &font, gutter.get()),
             None => view().into_element(),
         };
         view().test_id(&id).child(el).into_element()
     })
+}
+
+fn row_number(r: &Row) -> String {
+    match r {
+        Row::Line { number, .. } => number.clone(),
+        Row::Past => String::new(),
+    }
 }
 
 /// The token of a gutter sign.
@@ -254,8 +282,8 @@ fn level_token(level: Level) -> &'static str {
     }
 }
 
-fn line(g: Grid, font: &CodeFont, gutter: usize, row: Row) -> AnyElement {
-    let Row::Line { number, current, segs, cursorline, sign, full, tint, after, carets } = row else {
+fn line(g: Grid, font: &CodeFont, gutter: usize, row: Row, number: Memo<SharedString>) -> AnyElement {
+    let Row::Line { current, segs, cursorline, sign, full, tint, after, carets, .. } = row else {
         return view().into_element();
     };
     let digits = gutter.saturating_sub(5);
@@ -264,7 +292,7 @@ fn line(g: Grid, font: &CodeFont, gutter: usize, row: Row) -> AnyElement {
     for seg in segs {
         code = code.child(span(g, font, seg));
     }
-    let mut number_text = code_text(font, number).text_color(move || color(number_token));
+    let mut number_text = code_text(font, move || number.get()).text_color(move || color(number_token));
     if current {
         number_text = number_text.font_weight(FontWeight::BOLD);
     }
@@ -424,6 +452,7 @@ fn caret(s: Session, gutter: Memo<usize>) -> impl IntoElement {
         let c = at.get();
         if c.shape == Shape::Block { c.ch.to_string() } else { String::new() }
     };
+    let lit = blink(s, at);
     let font = s.font;
     view()
         .absolute()
@@ -435,11 +464,36 @@ fn caret(s: Session, gutter: Memo<usize>) -> impl IntoElement {
         .items_center()
         .pointer_events(PointerEvents::None)
         .bg(fill)
+        .opacity(move || if lit.get() { 1.0_f32 } else { 0.0 })
         .test_id("caret")
         .child(dynamic(move || {
             let f = font.get();
             code_text(&f, move || SharedString::from(under())).text_color(ink).into_element()
         }))
+}
+
+/// Whether the cursor at `at` shows now. It blinks while the editor has the keys in the focused
+/// window (`editor.cursor_blink`). Each move or edit shows it at once and starts the wait again,
+/// so it stays on while the user types. Elsewhere it stays on. A terminal blinks its own cursor.
+fn blink(s: Session, at: Memo<Caret>) -> Signal<bool> {
+    let lit = signal(true);
+    let wanted = s.view(|a| a.cfg.editor.cursor_blink && a.key_focus);
+    let win = nsh_core::element::desktop::current_window();
+    effect(move || {
+        at.get();
+        lit.set(true);
+        let focused = win.state().is_none_or(|w| w.focused);
+        if wanted.get() && focused && !crate::terminal() {
+            // The effect's next run or its end cancels this task.
+            spawn(async move {
+                loop {
+                    timer(BLINK).await;
+                    lit.update(|on| *on = !*on);
+                }
+            });
+        }
+    });
+    lit
 }
 
 /// What the area shows with no file open: the keys to open one.

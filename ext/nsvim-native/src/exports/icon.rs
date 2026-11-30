@@ -13,6 +13,8 @@ pub enum IconName {
     Check,
     /// A chevron down: an open folder, a menu.
     ChevronDown,
+    /// A chevron left: go back.
+    ChevronLeft,
     /// A chevron right: a closed folder, a step on.
     #[default]
     ChevronRight,
@@ -63,6 +65,7 @@ impl IconName {
             IconName::ArrowRight => "→",
             IconName::Check => "✓",
             IconName::ChevronDown => "▾",
+            IconName::ChevronLeft => "◂",
             IconName::ChevronRight => "▸",
             IconName::ChevronUp => "▴",
             IconName::Circle => "○",
@@ -91,6 +94,7 @@ impl IconName {
             IconName::ArrowRight => Lucide::ArrowRight,
             IconName::Check => Lucide::Check,
             IconName::ChevronDown => Lucide::ChevronDown,
+            IconName::ChevronLeft => Lucide::ChevronLeft,
             IconName::ChevronRight => Lucide::ChevronRight,
             IconName::ChevronUp => Lucide::ChevronUp,
             IconName::Circle => Lucide::Circle,
