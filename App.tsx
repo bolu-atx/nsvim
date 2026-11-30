@@ -15,7 +15,7 @@ import { Setup } from "./src/setup/Setup";
 import { Overlays } from "./src/overlays/Overlays";
 import { WelcomePage } from "./src/welcome";
 import { Panes, type Font } from "./src/panes";
-import { MermaidHost } from "./src/mermaid-diagram";
+import { MermaidHost, mermaidNeeded } from "./src/mermaid-diagram";
 
 /** The editor: the tree beside the panes of the open files, the status line and the command
  * line, with the overlays over them. There is no title bar row: the tree's project bar and the
@@ -72,7 +72,9 @@ function App() {
   if (hasWindows) currentWindow().on("closePress", () => Shell.closeRequested());
   return (
     <Workspace>
-      <MermaidHost />
+      <If when={mermaidNeeded()}>
+        <MermaidHost />
+      </If>
       <If when={screen().setup} else={<Editor screen={screen} />}>
         <Setup />
       </If>
